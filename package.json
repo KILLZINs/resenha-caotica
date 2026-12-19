@@ -1,0 +1,12 @@
+{
+  "name": "resenha-caotica",
+  "version": "1.0.0",
+  "description": "Web App PWA 100% offline de jogos de festa estilo neon — Resenha Caótica",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
