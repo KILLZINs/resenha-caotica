@@ -1,35 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#1f1147"/>
-      <stop offset="60%" stop-color="#0d0b1a"/>
-      <stop offset="100%" stop-color="#080710"/>
-    </radialGradient>
-    <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff2a85"/>
-      <stop offset="50%" stop-color="#9d4edd"/>
-      <stop offset="100%" stop-color="#00f5ff"/>
-    </linearGradient>
-    <linearGradient id="bolt" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#fff04d"/>
-      <stop offset="50%" stop-color="#ff2a85"/>
-      <stop offset="100%" stop-color="#00f5ff"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="12" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="url(#neon)" stroke-width="14" filter="url(#glow)"/>
-  <g transform="translate(256 256) rotate(-12)">
-    <rect x="-120" y="-150" width="240" height="300" rx="28" fill="#141029" stroke="#00f5ff" stroke-width="8" opacity="0.55"/>
-  </g>
-  <g transform="translate(256 256) rotate(8)">
-    <rect x="-120" y="-150" width="240" height="300" rx="28" fill="#171130" stroke="#ff2a85" stroke-width="10" filter="url(#glow)"/>
-    <path d="M18 -95 L-52 10 L2 10 L-22 95 L56 -18 L2 -18 Z" fill="url(#bolt)" filter="url(#glow)"/>
-  </g>
+  <rect width="512" height="512" fill="#F4EFE6"/>
+  <rect x="24" y="24" width="464" height="464" fill="none" stroke="#141210" stroke-width="12"/>
+  <rect x="72" y="84" width="236" height="332" fill="#141210"/>
+  <rect x="204" y="96" width="236" height="332" fill="#FAF7F0" stroke="#141210" stroke-width="10"/>
+  <rect x="204" y="96" width="236" height="44" fill="#D9381E"/>
+  <text x="116" y="340" font-family="Georgia, serif" font-size="180" font-weight="900" font-style="italic" fill="#F4EFE6">R</text>
+  <text x="256" y="340" font-family="Georgia, serif" font-size="180" font-weight="900" font-style="italic" fill="#D9381E">C</text>
 </svg>

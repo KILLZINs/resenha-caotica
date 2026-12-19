@@ -3,57 +3,50 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080710" />
+  <meta name="theme-color" content="#F4EFE6" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Resenha Caótica" />
-  <meta name="description" content="Jogo de festa PWA 100% offline com tema neon, cartas animadas, roleta, bomba relógio, vibração e efeitos sonoros sintetizados." />
-  <title>Resenha Caótica ⚡ Jogo de Festa</title>
+  <meta name="description" content="Resenha Caótica — baralho offline de jogos de festa." />
+  <title>Resenha Caótica</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Fundo ambiente estilo balada neon -->
-  <div class="ambient-bg" aria-hidden="true">
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
-  </div>
-
-  <!-- Flash de explosão da Bomba Relógio -->
+  <!-- Flash sólido da Bomba Relógio -->
   <div id="explosion-flash" class="explosion-flash" aria-hidden="true"></div>
 
-  <!-- Overlay de contagem regressiva (Quem é Mais Provável) -->
+  <!-- Contagem regressiva (Quem é Mais Provável) -->
   <div id="countdown-overlay" class="countdown-overlay hidden" aria-live="assertive">
     <div id="countdown-number" class="countdown-number">3</div>
-    <div id="countdown-label" class="countdown-label">PREPARE O DEDO!</div>
+    <div id="countdown-label" class="countdown-label">APONTEM</div>
   </div>
 
-  <!-- Toast de notificações -->
+  <!-- Notificações -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <div class="app-shell">
-    <!-- Barra Superior -->
+    <!-- Cabeçalho Editorial -->
     <header class="top-bar">
       <div class="top-bar-left">
         <button id="btn-back-menu" class="icon-btn hidden" aria-label="Voltar ao menu">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
         </button>
         <div class="brand">
-          <span class="brand-bolt">⚡</span>
-          <div>
-            <h1 class="brand-title">RESENHA CAÓTICA</h1>
-            <p id="header-subtitle" class="brand-sub">Offline • Festa Neon</p>
-          </div>
+          <h1 class="brand-title">Resenha <em>Caótica</em></h1>
+          <span id="header-subtitle" class="brand-kicker">EDIÇÃO DE MESA</span>
         </div>
       </div>
 
       <div class="top-bar-actions">
-        <button id="btn-intensity-pill" class="intensity-pill" title="Trocar intensidade">
+        <button id="btn-intensity-pill" class="intensity-pill" title="Alternar intensidade">
           <span id="intensity-pill-emoji">🌶️</span>
           <span id="intensity-pill-text">Sem Filtro</span>
         </button>
@@ -69,169 +62,170 @@
     <!-- Conteúdo Principal -->
     <main id="main-content" class="main-content">
 
-      <!-- VIEW 1: CONFIGURAÇÃO DA PARTIDA (JOGADORES & INTENSIDADE) -->
+      <!-- VIEW 1: CONFIGURAÇÃO DA PARTIDA -->
       <section id="view-setup" class="view">
-        <div class="hero-card">
-          <div class="hero-badge">🔥 100% OFFLINE • SEM ANÚNCIOS</div>
-          <h2>Monte a Roda da Resenha</h2>
-          <p>Cadastre de <strong>2 a 15 jogadores</strong>, escolha os avatares e o nível de caos da noite.</p>
+        <div class="editorial-masthead">
+          <div class="masthead-rule">
+            <span>MESA DE JOGO</span>
+            <span>02 — 15 PESSOAS</span>
+          </div>
+          <h2 class="masthead-title">Quem senta<br/>na <em>roda</em> hoje?</h2>
+          <div class="masthead-overlap-stamp" aria-hidden="true">N° 01</div>
         </div>
 
-        <!-- Cadastro de Jogador -->
-        <div class="panel">
-          <div class="panel-header">
-            <h3>👥 Jogadores (<span id="player-count">0</span>/15)</h3>
-            <button id="btn-demo-players" class="text-btn">⚡ Usar Exemplo</button>
+        <div class="editorial-split">
+          <!-- Cadastro de Jogador -->
+          <div class="sheet sheet-offset-left">
+            <div class="sheet-head">
+              <h3><span class="idx-num">01</span> Jogadores (<span id="player-count">0</span>/15)</h3>
+              <button id="btn-demo-players" class="ink-link">Preencher exemplo</button>
+            </div>
+
+            <form id="add-player-form" class="add-player-form" autocomplete="off">
+              <button type="button" id="btn-selected-emoji" class="emoji-trigger" title="Escolher avatar">🔥</button>
+              <input
+                type="text"
+                id="input-player-name"
+                class="ink-input"
+                placeholder="Nome..."
+                maxlength="22"
+                enterkeyhint="done"
+              />
+              <button type="submit" class="btn btn-ink btn-add-player" aria-label="Adicionar jogador">+</button>
+            </form>
+
+            <div id="emoji-picker" class="emoji-picker hidden" role="listbox" aria-label="Escolha um emoji"></div>
+            <div id="players-list" class="players-list"></div>
+            <p id="setup-min-hint" class="micro-note">Mínimo de 2 jogadores.</p>
           </div>
 
-          <form id="add-player-form" class="add-player-form" autocomplete="off">
-            <button type="button" id="btn-selected-emoji" class="emoji-trigger" title="Escolher avatar">🔥</button>
-            <input
-              type="text"
-              id="input-player-name"
-              class="neon-input"
-              placeholder="Nome do jogador..."
-              maxlength="22"
-              enterkeyhint="done"
-            />
-            <button type="submit" class="btn btn-primary btn-add-player">+</button>
-          </form>
+          <!-- Seletor de Intensidade -->
+          <div class="sheet sheet-tinted">
+            <div class="sheet-head">
+              <h3><span class="idx-num">02</span> Intensidade</h3>
+            </div>
+            <div id="intensity-selector" class="intensity-stack"></div>
 
-          <!-- Seletor de Emoji -->
-          <div id="emoji-picker" class="emoji-picker hidden" role="listbox" aria-label="Escolha um emoji"></div>
-
-          <!-- Lista de Jogadores -->
-          <div id="players-list" class="players-list"></div>
-          <p id="setup-min-hint" class="hint-text">Adicione pelo menos 2 jogadores para liberar os jogos.</p>
-        </div>
-
-        <!-- Seletor de Intensidade -->
-        <div class="panel">
-          <div class="panel-header">
-            <h3>🎚️ Nível de Intensidade</h3>
+            <label class="toggle-row">
+              <span class="toggle-label">Misturar níveis anteriores</span>
+              <input type="checkbox" id="toggle-mix-intensities" class="switch-input" />
+              <span class="switch-slider"></span>
+            </label>
           </div>
-          <div id="intensity-selector" class="intensity-grid"></div>
-
-          <label class="toggle-row">
-            <span>
-              <strong>Misturar níveis anteriores</strong>
-              <small>Ex: no Caos Extremo também aparecem cartas de Esquenta e Sem Filtro</small>
-            </span>
-            <input type="checkbox" id="toggle-mix-intensities" class="switch-input" />
-            <span class="switch-slider"></span>
-          </label>
         </div>
 
-        <button id="btn-go-play" class="btn btn-neon-full" disabled>
-          🚀 IR PARA OS 6 MODOS DE JOGO
-        </button>
+        <div class="cta-bar-asymmetric">
+          <button id="btn-go-play" class="btn btn-accent btn-go-play" disabled>
+            <span>Abrir os 6 modos</span>
+            <span class="arrow">→</span>
+          </button>
+        </div>
       </section>
 
-      <!-- VIEW 2: MENU PRINCIPAL (6 MODOS DE JOGO) -->
+      <!-- VIEW 2: MENU PRINCIPAL (6 MODOS — GRID EDITORIAL ASSIMÉTRICO) -->
       <section id="view-menu" class="view hidden">
-        <div class="menu-status-strip">
-          <div class="strip-item">
-            <span class="strip-label">Na Roda</span>
-            <strong id="menu-players-summary">0 jogadores</strong>
+        <div class="menu-header-editorial">
+          <div class="menu-title-col">
+            <span class="kicker">BARALHO ATIVO</span>
+            <h2>Seis modos,<br/><em>uma</em> mesa.</h2>
           </div>
-          <div class="strip-divider"></div>
-          <div class="strip-item">
-            <span class="strip-label">Vez Atual</span>
-            <strong id="menu-current-turn">—</strong>
+          <div class="menu-ledger-box">
+            <div class="ledger-line">
+              <span>Roda</span>
+              <strong id="menu-players-summary">0</strong>
+            </div>
+            <div class="ledger-line">
+              <span>Vez</span>
+              <strong id="menu-current-turn">—</strong>
+            </div>
           </div>
         </div>
 
-        <div class="section-heading">
-          <h2>Escolha o Modo de Jogo</h2>
-          <p>Toque em qualquer modo para começar a resenha</p>
-        </div>
+        <div id="modes-grid" class="modes-editorial-grid"></div>
 
-        <div id="modes-grid" class="modes-grid"></div>
-
-        <div class="anti-repeat-banner">
-          <span>🔀</span>
-          <div>
-            <strong>Sistema Anti-Repetição Ativo</strong>
-            <p>Nenhuma carta se repete até que todas daquela categoria tenham sido jogadas.</p>
-          </div>
-          <button id="btn-reset-decks" class="mini-pill-btn">Embaralhar</button>
+        <div class="deck-footer-strip">
+          <span class="deck-status-tag">ANTI-REPETIÇÃO ATIVO</span>
+          <button id="btn-reset-decks" class="ink-link">Reembaralhar tudo</button>
         </div>
       </section>
 
-      <!-- VIEW 3: ARENA DE JOGO (DINÂMICA PARA OS 6 MODOS) -->
+      <!-- VIEW 3: ARENA DE JOGO -->
       <section id="view-game" class="view hidden">
         <div id="game-arena" class="game-arena"></div>
       </section>
 
-      <!-- VIEW 4: CRIADOR DE CARTAS PERSONALIZADAS -->
+      <!-- VIEW 4: CRIADOR DE CARTAS -->
       <section id="view-custom" class="view hidden">
-        <div class="panel">
-          <div class="panel-header">
-            <h3>✍️ Criar Carta Personalizada</h3>
-            <span class="badge-pill">Entra no Baralho!</span>
+        <div class="editorial-masthead compact">
+          <div class="masthead-rule">
+            <span>OFICINA</span>
+            <span>BARALHO PRÓPRIO</span>
           </div>
+          <h2 class="masthead-title">Escreva suas<br/><em>próprias</em> cartas.</h2>
+        </div>
 
+        <div class="sheet">
           <form id="custom-card-form" class="custom-form">
             <div class="form-row-2">
               <label class="field-group">
-                <span>Categoria</span>
-                <select id="custom-category" class="neon-select">
-                  <option value="verdade">🗣️ Verdade</option>
-                  <option value="desafio">🔥 Desafio</option>
-                  <option value="roleta">🎡 Roleta / Regra</option>
-                  <option value="eu_nunca">🤫 Eu Nunca</option>
-                  <option value="mais_provavel">👉 Mais Provável</option>
-                  <option value="bomba_relogio">💣 Tema Bomba Relógio</option>
+                <span>Modo</span>
+                <select id="custom-category" class="ink-select">
+                  <option value="verdade">Verdade</option>
+                  <option value="desafio">Desafio</option>
+                  <option value="roleta">Roleta / Regra</option>
+                  <option value="eu_nunca">Eu Nunca</option>
+                  <option value="mais_provavel">Mais Provável</option>
+                  <option value="bomba_relogio">Bomba Relógio</option>
                 </select>
               </label>
 
               <label class="field-group">
-                <span>Intensidade</span>
-                <select id="custom-intensity" class="neon-select">
-                  <option value="esquenta">🔥 Esquenta</option>
-                  <option value="sem_filtro" selected>🌶️ Sem Filtro</option>
-                  <option value="caos_extremo">💀 Caos Extremo</option>
+                <span>Nível</span>
+                <select id="custom-intensity" class="ink-select">
+                  <option value="esquenta">Esquenta</option>
+                  <option value="sem_filtro" selected>Sem Filtro</option>
+                  <option value="caos_extremo">Caos Extremo</option>
                 </select>
               </label>
             </div>
 
             <div class="field-group">
               <div class="label-with-chips">
-                <span>Texto da Carta</span>
+                <span>Texto</span>
                 <div class="tag-chips">
-                  <button type="button" class="chip-btn" data-insert="{JOGADOR_1}">+ {JOGADOR_1}</button>
-                  <button type="button" class="chip-btn" data-insert="{JOGADOR_2}">+ {JOGADOR_2}</button>
+                  <button type="button" class="chip-btn" data-insert="{JOGADOR_1}">{JOGADOR_1}</button>
+                  <button type="button" class="chip-btn" data-insert="{JOGADOR_2}">{JOGADOR_2}</button>
                 </div>
               </div>
               <textarea
                 id="custom-text"
-                class="neon-textarea"
+                class="ink-textarea"
                 rows="3"
                 maxlength="240"
-                placeholder="Ex: {JOGADOR_1}, mostre a última conversa com {JOGADOR_2} ou pague 2 pontos!"
+                placeholder="{JOGADOR_1}, conte a última vez que..."
               ></textarea>
             </div>
 
             <div id="custom-prenda-group" class="field-group hidden">
-              <span>Prenda do Mais Votado (opcional)</span>
+              <span>Prenda (opcional)</span>
               <input
                 type="text"
                 id="custom-prenda"
-                class="neon-input"
+                class="ink-input"
                 maxlength="160"
-                placeholder="Ex: Fazer 10 segundos de dancinha no meio da roda"
+                placeholder="Prenda do mais votado..."
               />
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block">
-              ✨ Salvar Carta no Baralho
+            <button type="submit" class="btn btn-accent btn-block">
+              Adicionar ao baralho →
             </button>
           </form>
         </div>
 
-        <div class="panel">
-          <div class="panel-header">
-            <h3>🃏 Suas Cartas (<span id="custom-cards-count">0</span>)</h3>
+        <div class="sheet sheet-tinted">
+          <div class="sheet-head">
+            <h3>Cartas criadas (<span id="custom-cards-count">0</span>)</h3>
           </div>
           <div id="custom-cards-list" class="custom-cards-list"></div>
         </div>
@@ -239,52 +233,54 @@
 
       <!-- VIEW 5: PLACAR DA RODADA -->
       <section id="view-scoreboard" class="view hidden">
-        <div class="panel">
-          <div class="panel-header">
-            <h3>🏆 Placar da Rodada</h3>
-            <button id="btn-reset-scores" class="text-btn danger-text">Zerar Placar</button>
+        <div class="editorial-masthead compact">
+          <div class="masthead-rule">
+            <span>CLASSIFICAÇÃO</span>
+            <span>AO VIVO</span>
           </div>
+          <h2 class="masthead-title">Placar da<br/><em>rodada</em>.</h2>
+        </div>
 
-          <div class="segmented-control">
-            <button id="tab-rank-penalties" class="seg-btn active" data-rank="penalties">
-              💀 Mais Penalidades
-            </button>
-            <button id="tab-rank-challenges" class="seg-btn" data-rank="challenges">
-              🔥 Mais Desafios
-            </button>
+        <div class="sheet">
+          <div class="sheet-head">
+            <div class="segmented-control">
+              <button id="tab-rank-penalties" class="seg-btn active" data-rank="penalties">
+                Penalidades
+              </button>
+              <button id="tab-rank-challenges" class="seg-btn" data-rank="challenges">
+                Desafios
+              </button>
+            </div>
+            <button id="btn-reset-scores" class="ink-link danger-link">Zerar</button>
           </div>
 
           <div id="scoreboard-list" class="scoreboard-list"></div>
-          <p class="hint-text center-text">
-            Use os botões <strong>+1 / -1</strong> para ajustar pontos manualmente quando alguém quebrar uma regra da roda!
-          </p>
         </div>
       </section>
 
     </main>
 
-    <!-- Navegação Inferior Mobile -->
+    <!-- Navegação Inferior -->
     <nav class="bottom-nav" aria-label="Navegação principal">
       <button class="nav-item" data-view="menu">
-        <span class="nav-icon">🎮</span>
+        <span class="nav-num">01</span>
         <span class="nav-label">Modos</span>
       </button>
       <button class="nav-item" data-view="setup">
-        <span class="nav-icon">👥</span>
-        <span class="nav-label">Jogadores</span>
+        <span class="nav-num">02</span>
+        <span class="nav-label">Roda</span>
       </button>
       <button class="nav-item" data-view="custom">
-        <span class="nav-icon">✍️</span>
+        <span class="nav-num">03</span>
         <span class="nav-label">Criar</span>
       </button>
       <button class="nav-item" data-view="scoreboard">
-        <span class="nav-icon">🏆</span>
+        <span class="nav-num">04</span>
         <span class="nav-label">Placar</span>
       </button>
     </nav>
   </div>
 
-  <!-- Scripts carregados em ordem para funcionar tanto offline (PWA/HTTP) quanto direto via file:// -->
   <script src="./audio.js"></script>
   <script src="./data.js"></script>
   <script src="./game.js"></script>

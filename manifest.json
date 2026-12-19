@@ -1,13 +1,13 @@
 {
-  "name": "Resenha Caótica — Jogo de Festa",
+  "name": "Resenha Caótica",
   "short_name": "Resenha Caótica",
-  "description": "Web App PWA offline de jogos de festa estilo neon com 6 modos caóticos, roleta, bomba relógio, cartas animadas e placar em tempo real.",
+  "description": "Baralho offline de jogos de festa com 6 modos, roleta, bomba relógio e placar.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#080710",
-  "theme_color": "#080710",
+  "background_color": "#F4EFE6",
+  "theme_color": "#F4EFE6",
   "lang": "pt-BR",
   "categories": ["games", "entertainment", "social"],
   "icons": [
