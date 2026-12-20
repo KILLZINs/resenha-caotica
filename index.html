@@ -65,7 +65,7 @@
         <button id="btn-install-app" class="install-pill hidden" title="Instalar app no celular">
           ↓ App
         </button>
-        <button id="btn-toggle-adult" class="adult-pill" aria-pressed="false" title="Ativar ou desativar cartas +18">
+        <button id="btn-toggle-adult" class="adult-pill" aria-label="Alternar nível +18" title="Alternar +18 / ++18 / +++18">
           +18
         </button>
         <button id="btn-intensity-pill" class="intensity-pill" title="Alternar intensidade">
@@ -134,11 +134,14 @@
               <span class="switch-slider"></span>
             </label>
 
-            <label class="toggle-row toggle-adult-row">
-              <span class="toggle-label"><strong>Modo +18</strong> · cartas picantes</span>
-              <input type="checkbox" id="toggle-adult-mode" class="switch-input" />
-              <span class="switch-slider"></span>
-            </label>
+            <div class="adult-tier-block">
+              <div class="adult-tier-head">
+                <span class="toggle-label"><strong>Modo +18</strong></span>
+                <span id="adult-tier-label" class="idx-num">Padrão</span>
+              </div>
+              <div id="adult-tier-selector" class="adult-tier-strip" role="radiogroup" aria-label="Nível +18"></div>
+              <p id="adult-tier-hint" class="micro-note">Sem cartas +18.</p>
+            </div>
           </div>
         </div>
 
@@ -245,10 +248,14 @@
               />
             </div>
 
-            <label class="toggle-row" style="margin-top:2px;padding-top:10px;">
-              <span class="toggle-label">Marcar como carta <strong>+18</strong></span>
-              <input type="checkbox" id="custom-adult" class="switch-input" />
-              <span class="switch-slider"></span>
+            <label class="field-group">
+              <span>Classificação</span>
+              <select id="custom-adult-tier" class="ink-select">
+                <option value="0" selected>Padrão</option>
+                <option value="1">+18 (Bebidas)</option>
+                <option value="2">++18 Insano (Beijo, colo, roupa)</option>
+                <option value="3">+++18 Brutal (+18 total)</option>
+              </select>
             </label>
 
             <button type="submit" class="btn btn-accent btn-block">

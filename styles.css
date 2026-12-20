@@ -162,8 +162,68 @@ input, textarea, select {
   color: var(--paper);
 }
 
+.adult-pill.tier-3 {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--ink);
+  color: var(--accent);
+}
+
 .adult-pill:active {
   transform: translate(1px, 1px);
+}
+
+.adult-tier-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.adult-tier-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.adult-tier-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1.5px solid var(--ink);
+  background: var(--paper-card);
+}
+
+.adult-tier-btn {
+  padding: 9px 4px;
+  border: none;
+  border-right: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.adult-tier-btn:last-child {
+  border-right: none;
+}
+
+.adult-tier-btn.active {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.adult-tier-btn.active[data-tier="0"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.adult-tier-btn.active[data-tier="3"] {
+  background: var(--ink);
+  color: var(--accent);
 }
 
 .intensity-pill {
@@ -1124,6 +1184,12 @@ input, textarea, select {
   font-weight: 700;
   letter-spacing: 0.08em;
   margin-left: 6px;
+}
+
+.card-adult-stamp.tier-3 {
+  background: var(--ink);
+  color: var(--accent);
+  border: 1px solid var(--accent);
 }
 
 .card-counter {

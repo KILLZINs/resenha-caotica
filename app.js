@@ -58,7 +58,9 @@
     setupMinHint: $('#setup-min-hint'),
     intensitySelector: $('#intensity-selector'),
     toggleMixIntensities: $('#toggle-mix-intensities'),
-    toggleAdultMode: $('#toggle-adult-mode'),
+    adultTierSelector: $('#adult-tier-selector'),
+    adultTierLabel: $('#adult-tier-label'),
+    adultTierHint: $('#adult-tier-hint'),
     btnGoPlay: $('#btn-go-play'),
     menuPlayersSummary: $('#menu-players-summary'),
     menuCurrentTurn: $('#menu-current-turn'),
@@ -71,7 +73,7 @@
     customText: $('#custom-text'),
     customPrendaGroup: $('#custom-prenda-group'),
     customPrenda: $('#custom-prenda'),
-    customAdult: $('#custom-adult'),
+    customAdultTier: $('#custom-adult-tier'),
     customCardsCount: $('#custom-cards-count'),
     customCardsList: $('#custom-cards-list'),
     btnResetScores: $('#btn-reset-scores'),
@@ -173,10 +175,12 @@
     dom.intensityPillEmoji.textContent = level.emoji;
     dom.intensityPillText.textContent = level.label;
 
-    const adultOn = Game.isAdultMode();
-    dom.btnToggleAdult.classList.toggle('active', adultOn);
-    dom.btnToggleAdult.setAttribute('aria-pressed', String(adultOn));
-    if (dom.toggleAdultMode) dom.toggleAdultMode.checked = adultOn;
+    const tier = Game.getAdultTier();
+    const tierInfo = Data.ADULT_TIERS[tier] || Data.ADULT_TIERS[0];
+    dom.btnToggleAdult.textContent = tierInfo.short;
+    dom.btnToggleAdult.classList.toggle('active', tier > 0 && tier < 3);
+    dom.btnToggleAdult.classList.toggle('tier-3', tier === 3);
+    dom.btnToggleAdult.setAttribute('aria-pressed', String(tier > 0));
 
     const soundOn = Game.getState().settings.sound;
     dom.btnToggleSound.textContent = soundOn ? '🔊' : '🔇';
@@ -189,14 +193,20 @@
     dom.btnToggleHaptics.classList.toggle('muted', !hapticsOn);
   }
 
-  function toggleAdultMode(explicitValue = null) {
-    const next = explicitValue === null ? !Game.isAdultMode() : Boolean(explicitValue);
-    Game.setAdultMode(next);
+  function setAdultTierUI(nextTier) {
+    const level = Math.max(0, Math.min(3, Number(nextTier) || 0));
+    Game.setAdultTier(level);
     AudioFX.select();
     syncTopBar();
-    showToast(next ? 'Modo +18 ativado (+108 cartas picantes).' : 'Modo +18 desativado.');
+    const info = Data.ADULT_TIERS[level];
+    showToast(level === 0 ? 'Modo +18 desligado.' : `${info.label}: ${info.hint}`);
     if (ui.currentView === 'menu') renderMenu();
     if (ui.currentView === 'setup') renderIntensitySelector();
+  }
+
+  function cycleAdultTier() {
+    const next = (Game.getAdultTier() + 1) % Data.ADULT_TIERS.length;
+    setAdultTierUI(next);
   }
 
   function cycleIntensity() {
@@ -264,7 +274,15 @@
       .join('');
 
     dom.toggleMixIntensities.checked = Game.getState().includeLowerIntensities;
-    dom.toggleAdultMode.checked = Game.isAdultMode();
+
+    const currentTier = Game.getAdultTier();
+    const tierInfo = Data.ADULT_TIERS[currentTier] || Data.ADULT_TIERS[0];
+    dom.adultTierLabel.textContent = tierInfo.label;
+    dom.adultTierHint.textContent = tierInfo.hint;
+    dom.adultTierSelector.innerHTML = Data.ADULT_TIERS.map(
+      (t) =>
+        `<button type="button" class="adult-tier-btn ${t.level === currentTier ? 'active' : ''}" data-tier="${t.level}">${t.pill}</button>`
+    ).join('');
   }
 
   function renderSetup() {
@@ -283,17 +301,20 @@
     dom.menuPlayersSummary.textContent = `${players.length}`;
     dom.menuCurrentTurn.textContent = current ? `${current.emoji} ${current.name}` : '—';
 
+    const activeTier = Game.getAdultTier();
+    const tierSuffix = activeTier > 0 ? ` · ${Data.ADULT_TIERS[activeTier].short}` : '';
+
     dom.modesGrid.innerHTML = Data.GAME_MODES.map((mode, idx) => {
       const num = '0' + (idx + 1);
       let tagText = mode.badge;
       if (mode.id === 'verdade_desafio') {
         const count = Game.getDeckForCategory('verdade').length + Game.getDeckForCategory('desafio').length;
-        tagText = `${count} cartas${Game.isAdultMode() ? ' · +18' : ''}`;
+        tagText = `${count} cartas${tierSuffix}`;
       } else if (mode.id !== 'caos_total') {
         const count = Game.getDeckForCategory(mode.id).length;
-        tagText = `${count} cartas${Game.isAdultMode() ? ' · +18' : ''}`;
+        tagText = `${count} cartas${tierSuffix}`;
       } else {
-        tagText = Game.isAdultMode() ? '5 modos · +18' : '5 modos em 1';
+        tagText = activeTier > 0 ? `5 modos${tierSuffix}` : '5 modos em 1';
       }
       return `
         <button type="button" class="mode-card" data-mode="${mode.id}" data-index="${idx}">
@@ -346,17 +367,21 @@
     subBoxHtml = '',
     intensityId,
     isCustom = false,
-    isAdult = false
+    adultTier = 0
   }) {
     const intensity = Data.INTENSITIES[intensityId] || Data.INTENSITIES[Game.getIntensity()];
     const numStr = `${String(playedCount).padStart(2, '0')} / ${String(totalCount).padStart(2, '0')}`;
-    const adultBadge = isAdult ? '<span class="card-adult-stamp">+18</span>' : '';
+    const tierMeta = Data.ADULT_TIERS[adultTier] || Data.ADULT_TIERS[0];
+    const adultBadge =
+      adultTier > 0
+        ? `<span class="card-adult-stamp ${adultTier === 3 ? 'tier-3' : ''}">${tierMeta.stamp}</span>`
+        : '';
     return `
       <div class="flip-scene">
         <div class="flip-card" id="active-flip-card">
           <div class="card-face card-face-back">
             <div class="card-back-top">
-              <span>${backKicker}${isAdult ? ' · +18' : ''}</span>
+              <span>${backKicker}${adultTier > 0 ? ' · ' + tierMeta.short : ''}</span>
               <span>${numStr}</span>
             </div>
             <div class="card-back-title">
@@ -498,7 +523,7 @@
         bodyHtml: formatted.html,
         intensityId: draw.card.intensity,
         isCustom: draw.card.isCustom,
-        isAdult: Boolean(draw.card.adult)
+        adultTier: Game.getCardAdultTier(draw.card)
       })}
       <div id="vd-actions" class="action-stack hidden">
         <button type="button" class="btn btn-ink btn-block" id="btn-vd-done">
@@ -630,7 +655,7 @@
           twistFormatted && !isImmunity
             ? `
             <div class="roulette-twist-box">
-              <small>Carta bônus · ${draw.playedCount}/${draw.totalCount}${draw.card.adult ? ' · +18' : ''}</small>
+              <small>Carta bônus · ${draw.playedCount}/${draw.totalCount}${Game.getCardAdultTier(draw.card) > 0 ? ' · ' + Data.ADULT_TIERS[Game.getCardAdultTier(draw.card)].stamp : ''}</small>
               <p>${twistFormatted.html}</p>
             </div>`
             : ''
@@ -713,7 +738,7 @@
         bodyHtml: formatted.html,
         intensityId: draw.card.intensity,
         isCustom: draw.card.isCustom,
-        isAdult: Boolean(draw.card.adult)
+        adultTier: Game.getCardAdultTier(draw.card)
       })}
       <div id="eununca-board" class="hidden">
         <div class="tap-section-title">Quem já fez toca no próprio nome</div>
@@ -812,7 +837,7 @@
         `,
         intensityId: draw.card.intensity,
         isCustom: draw.card.isCustom,
-        isAdult: Boolean(draw.card.adult)
+        adultTier: Game.getCardAdultTier(draw.card)
       })}
       <div id="mp-controls" class="action-stack hidden">
         <button type="button" class="btn btn-accent btn-block" id="btn-mp-countdown">
@@ -974,7 +999,7 @@
         `,
         intensityId: draw.card.intensity,
         isCustom: draw.card.isCustom,
-        isAdult: Boolean(draw.card.adult)
+        adultTier: Game.getCardAdultTier(draw.card)
       })}
       <div id="bomb-start-wrap" class="hidden">
         <button type="button" class="btn btn-accent btn-block" id="btn-bomb-ignite" style="min-height:54px;">
@@ -1217,7 +1242,7 @@
               <div class="custom-card-badges">
                 <span class="tiny-badge">${CATEGORY_LABELS[c.category] || c.category}</span>
                 <span class="tiny-badge">${lvl.label}</span>
-                ${c.adult ? '<span class="card-adult-stamp" style="margin:0;">+18</span>' : ''}
+                ${Game.getCardAdultTier(c) > 0 ? `<span class="card-adult-stamp ${Game.getCardAdultTier(c) === 3 ? 'tier-3' : ''}" style="margin:0;">${Data.ADULT_TIERS[Game.getCardAdultTier(c)].short}</span>` : ''}
               </div>
               <button type="button" class="btn-delete-card" data-delete-card="${c.id}">Excluir</button>
             </div>
@@ -1280,7 +1305,7 @@
     });
 
     dom.btnIntensityPill.addEventListener('click', cycleIntensity);
-    dom.btnToggleAdult.addEventListener('click', () => toggleAdultMode());
+    dom.btnToggleAdult.addEventListener('click', cycleAdultTier);
 
     dom.btnToggleSound.addEventListener('click', () => {
       const next = !Game.getState().settings.sound;
@@ -1378,8 +1403,10 @@
       AudioFX.tap();
     });
 
-    dom.toggleAdultMode.addEventListener('change', (e) => {
-      toggleAdultMode(e.target.checked);
+    dom.adultTierSelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tier]');
+      if (!btn) return;
+      setAdultTierUI(Number(btn.dataset.tier));
     });
 
     dom.btnGoPlay.addEventListener('click', () => {
@@ -1422,7 +1449,7 @@
         intensity: dom.customIntensity.value,
         text: dom.customText.value,
         prenda: dom.customPrenda.value,
-        adult: dom.customAdult.checked
+        adultTier: Number(dom.customAdultTier.value)
       });
       if (!res.ok) {
         AudioFX.penalty();
@@ -1432,7 +1459,7 @@
       AudioFX.success();
       dom.customText.value = '';
       dom.customPrenda.value = '';
-      dom.customAdult.checked = false;
+      dom.customAdultTier.value = '0';
       renderCustomCards();
       showToast('Carta salva no baralho.');
     });

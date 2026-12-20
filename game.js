@@ -17,7 +17,7 @@
       settings: {
         sound: true,
         haptics: true,
-        adultMode: false
+        adultTier: 0
       },
       roundCount: 0
     };
@@ -28,8 +28,17 @@
       const raw = global.localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
+      const rawSettings = parsed.settings || {};
+      const migratedTier =
+        typeof rawSettings.adultTier === 'number'
+          ? Math.max(0, Math.min(3, Math.round(rawSettings.adultTier)))
+          : rawSettings.adultMode
+            ? 1
+            : 0;
       return Object.assign(createDefaultState(), parsed, {
-        settings: Object.assign({ sound: true, haptics: true, adultMode: false }, parsed.settings || {})
+        settings: Object.assign({ sound: true, haptics: true, adultTier: 0 }, rawSettings, {
+          adultTier: migratedTier
+        })
       });
     } catch (_) {
       return createDefaultState();
@@ -219,13 +228,28 @@
       saveState();
     },
 
-    setAdultMode(enabled) {
-      state.settings.adultMode = Boolean(enabled);
+    setAdultTier(level) {
+      const clamped = Math.max(0, Math.min(3, Number(level) || 0));
+      state.settings.adultTier = clamped;
       saveState();
     },
 
+    getAdultTier() {
+      return Number(state.settings.adultTier) || 0;
+    },
+
+    setAdultMode(enabled) {
+      this.setAdultTier(enabled ? Math.max(1, this.getAdultTier()) : 0);
+    },
+
     isAdultMode() {
-      return Boolean(state.settings.adultMode);
+      return this.getAdultTier() > 0;
+    },
+
+    getCardAdultTier(card) {
+      if (!card) return 0;
+      if (typeof card.adultTier === 'number') return card.adultTier;
+      return card.adult ? 1 : 0;
     },
 
     // --- BARALHO & SISTEMA ANTI-REPETIÇÃO ---
@@ -241,10 +265,10 @@
     getDeckForCategory(category) {
       const builtin = (global.ResenhaData.BUILTIN_CARDS[category] || []).slice();
       const custom = state.customCards.filter((c) => c.category === category);
-      const allowAdult = Boolean(state.settings.adultMode);
+      const maxTier = this.getAdultTier();
       const allowedIntensities = this.getAllowedIntensities();
 
-      const ageFiltered = builtin.concat(custom).filter((c) => allowAdult || !c.adult);
+      const ageFiltered = builtin.concat(custom).filter((c) => this.getCardAdultTier(c) <= maxTier);
       const filtered = ageFiltered.filter((c) => allowedIntensities.includes(c.intensity));
       return filtered.length ? filtered : ageFiltered;
     },
@@ -253,8 +277,8 @@
       const deck = this.getDeckForCategory(category);
       if (!deck.length) return null;
 
-      const ageKey = state.settings.adultMode ? '18' : 'std';
-      const deckKey = `${category}:${state.intensity}:${state.includeLowerIntensities ? 'mix' : 'exact'}:${ageKey}`;
+      const maxTier = this.getAdultTier();
+      const deckKey = `${category}:${state.intensity}:${state.includeLowerIntensities ? 'mix' : 'exact'}:t${maxTier}`;
       const usedIds = state.usedCards[deckKey] || [];
       const validIds = new Set(deck.map((c) => c.id));
       const cleanUsed = usedIds.filter((id) => validIds.has(id));
@@ -263,7 +287,6 @@
       let reshuffled = false;
 
       if (available.length === 0) {
-        // Todas as cartas da categoria foram jogadas -> reseta sem repetir antes do ciclo terminar
         state.usedCards[deckKey] = [];
         available = deck.slice();
         reshuffled = true;
@@ -285,38 +308,47 @@
     },
 
     drawQuickPenalty() {
-      const allowAdult = Boolean(state.settings.adultMode);
-      const list = global.ResenhaData.QUICK_PENALTIES.filter((item) =>
-        typeof item === 'string' ? true : allowAdult || !item.adult
-      );
-      let used = state.usedQuickPenalties || [];
+      const maxTier = this.getAdultTier();
+      const list = global.ResenhaData.QUICK_PENALTIES.filter((item) => {
+        const tier = typeof item === 'string' ? 0 : (item.adultTier || (item.adult ? 1 : 0));
+        // Quando +18 está ativo, sorteia diretamente das prendas +18 acumuladas até o nível escolhido
+        return maxTier > 0 ? tier >= 1 && tier <= maxTier : tier === 0;
+      });
+      const pool = list.length ? list : global.ResenhaData.QUICK_PENALTIES;
+      const usedKey = `qp_t${maxTier}`;
+      if (!Array.isArray(state.usedCards[usedKey])) state.usedCards[usedKey] = [];
+      let used = state.usedCards[usedKey];
+
       let availableIndices = [];
-      for (let i = 0; i < list.length; i++) {
+      for (let i = 0; i < pool.length; i++) {
         if (!used.includes(i)) availableIndices.push(i);
       }
       if (!availableIndices.length) {
         used = [];
-        availableIndices = list.map((_, i) => i);
+        availableIndices = pool.map((_, i) => i);
       }
       const chosenIdx = availableIndices[Math.floor(Math.random() * availableIndices.length)];
       used.push(chosenIdx);
-      state.usedQuickPenalties = used;
+      state.usedCards[usedKey] = used;
       saveState();
-      const picked = list[chosenIdx];
+      const picked = pool[chosenIdx];
       return typeof picked === 'string' ? picked : picked.text;
     },
 
     // --- CARTAS PERSONALIZADAS ---
-    addCustomCard({ category, intensity, text, prenda = '', adult = false }) {
+    addCustomCard({ category, intensity, text, prenda = '', adultTier = 0, adult = false }) {
       const trimmed = String(text || '').trim();
       if (!trimmed) return { ok: false, error: 'Escreva o texto da carta!' };
+      const resolvedTier = typeof adultTier === 'number' && adultTier > 0
+        ? Math.min(3, Math.round(adultTier))
+        : (adult ? 1 : 0);
       const card = {
         id: 'custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         category,
         intensity,
         text: trimmed,
         prenda: String(prenda || '').trim(),
-        adult: Boolean(adult),
+        adultTier: resolvedTier,
         isCustom: true
       };
       state.customCards.unshift(card);
