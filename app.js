@@ -34,7 +34,8 @@
       menu: $('#view-menu'),
       game: $('#view-game'),
       custom: $('#view-custom'),
-      scoreboard: $('#view-scoreboard')
+      scoreboard: $('#view-scoreboard'),
+      gps: $('#view-gps')
     },
     btnBackMenu: $('#btn-back-menu'),
     btnInstallApp: $('#btn-install-app'),
@@ -165,6 +166,9 @@
     } else if (viewName === 'scoreboard') {
       dom.headerSubtitle.textContent = 'PLACAR';
       renderScoreboard();
+    } else if (viewName === 'gps') {
+      dom.headerSubtitle.textContent = 'RUA · GPS';
+      if (global.ResenhaGPS) global.ResenhaGPS.onEnterView();
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1575,11 +1579,20 @@
   }
 
   function init() {
+    global.ResenhaUI = { showToast, switchView };
     AudioFX.init();
     syncTopBar();
     bindEvents();
     setupInstallPrompt();
     registerServiceWorker();
+
+    const params = new URLSearchParams(global.location.search || '');
+    const roomParam = params.get('sala');
+    if (roomParam && global.ResenhaGPS) {
+      global.ResenhaGPS.setPrefillCode(roomParam);
+      switchView('gps');
+      return;
+    }
 
     if (Game.canStartGame()) {
       switchView('menu');

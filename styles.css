@@ -1881,7 +1881,7 @@ input, textarea, select {
   max-width: 560px;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 0 0 var(--safe-bottom);
   background: var(--paper);
   border-top: 2px solid var(--ink);
@@ -1892,7 +1892,7 @@ input, textarea, select {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 9px 12px;
+  padding: 9px 8px;
   border: none;
   border-right: 1px solid var(--rule);
   background: transparent;
@@ -2025,6 +2025,342 @@ input, textarea, select {
   border: 1px solid var(--rule);
   font-size: 0.88rem;
   line-height: 1.4;
+}
+
+/* =========================================================
+   MODO RUA / GPS MULTIPLAYER (MANHUNT, INFECÇÃO & RADAR)
+   ========================================================= */
+.gps-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gps-mode-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.gps-pill-card {
+  padding: 10px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper-card);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gps-pill-card strong {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.gps-pill-card small {
+  font-size: 0.68rem;
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+
+.gps-room-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1.5px solid var(--ink);
+}
+
+.gps-code-block .turn-label {
+  color: rgba(244, 239, 230, 0.68);
+}
+
+.gps-code-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.gps-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gps-mini-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.72rem;
+}
+
+.gps-hud-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1.5px solid var(--ink);
+  background: var(--paper-card);
+}
+
+.gps-hud-cell {
+  padding: 9px 10px;
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gps-hud-cell:last-child {
+  border-right: none;
+}
+
+.gps-hud-cell.hud-accent {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.gps-hud-cell span {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+
+.gps-hud-cell strong {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 900;
+}
+
+.gps-danger-banner {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--accent);
+  color: var(--paper);
+  border: 2px solid var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.gps-radar-card {
+  margin-top: 8px;
+  padding: 14px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  border-left: 6px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gps-radar-card strong {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+
+.radar-dist {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.gps-map-frame {
+  border: 2px solid var(--ink);
+  background: var(--paper-muted);
+}
+
+.gps-map {
+  width: 100%;
+  height: 310px;
+  z-index: 1;
+}
+
+.gps-map .leaflet-tile-pane {
+  filter: grayscale(100%) contrast(1.08) sepia(12%);
+}
+
+.gps-map-fallback {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.gps-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  background: var(--paper);
+  border-top: 1.5px solid var(--ink);
+}
+
+.gps-tool-btn {
+  padding: 6px 9px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper-card);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.gps-tool-btn.active {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+/* Marcadores Customizados Leaflet */
+.gps-pin-wrap {
+  background: transparent;
+  border: none;
+}
+
+.gps-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.marker-hunter {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.marker-runner {
+  background: var(--paper-card);
+  color: var(--ink);
+}
+
+.marker-out {
+  background: var(--paper-muted);
+  color: var(--ink-soft);
+  opacity: 0.65;
+}
+
+.marker-self {
+  border-width: 2.5px;
+}
+
+.marker-ping {
+  border-style: dashed;
+}
+
+.gps-vertex-icon span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.gps-center-icon span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.gps-players-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.gps-player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.gps-player-row:last-child {
+  border-bottom: none;
+}
+
+.gps-player-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.88rem;
+}
+
+.gps-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  display: inline-block;
+}
+
+.gps-dot.ok {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.gps-role-toggle {
+  padding: 5px 10px;
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.gps-role-toggle.hunter {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.gps-role-toggle.runner {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.gps-event-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--ink);
 }
 
 /* Spread Editorial em telas maiores */

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'resenha-caotica-v5';
+const CACHE_NAME = 'resenha-caotica-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './data.js',
   './game.js',
   './roulette.js',
+  './gps.js',
   './app.js',
   './manifest.json',
   './icon.svg',
@@ -30,6 +31,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  // Nunca faz cache de API multiplayer, SSE ou healthcheck
+  if (url.pathname.startsWith('/api/') || url.pathname === '/health') {
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
