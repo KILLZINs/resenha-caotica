@@ -847,9 +847,9 @@ const server = http.createServer((req, res) => {
       'Content-Type': contentType,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control':
-        base === 'sw.js' || base === 'index.html'
-          ? 'no-cache, must-revalidate'
-          : 'public, max-age=3600'
+        ext === '.png' || ext === '.svg' || ext === '.ico'
+          ? 'public, max-age=86400'
+          : 'no-cache, no-store, must-revalidate'
     };
 
     if (base === 'sw.js') {

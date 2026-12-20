@@ -65,6 +65,8 @@
     btnGoPlay: $('#btn-go-play'),
     menuPlayersSummary: $('#menu-players-summary'),
     menuCurrentTurn: $('#menu-current-turn'),
+    menuAdultSelector: $('#menu-adult-selector'),
+    menuAdultHint: $('#menu-adult-hint'),
     modesGrid: $('#modes-grid'),
     btnResetDecks: $('#btn-reset-decks'),
     gameArena: $('#game-arena'),
@@ -281,12 +283,14 @@
 
     const currentTier = Game.getAdultTier();
     const tierInfo = Data.ADULT_TIERS[currentTier] || Data.ADULT_TIERS[0];
-    dom.adultTierLabel.textContent = tierInfo.label;
-    dom.adultTierHint.textContent = tierInfo.hint;
-    dom.adultTierSelector.innerHTML = Data.ADULT_TIERS.map(
-      (t) =>
-        `<button type="button" class="adult-tier-btn ${t.level === currentTier ? 'active' : ''}" data-tier="${t.level}">${t.pill}</button>`
-    ).join('');
+    if (dom.adultTierLabel) dom.adultTierLabel.textContent = tierInfo.label;
+    if (dom.adultTierHint) dom.adultTierHint.textContent = tierInfo.hint;
+    if (dom.adultTierSelector) {
+      dom.adultTierSelector.innerHTML = Data.ADULT_TIERS.map(
+        (t) =>
+          `<button type="button" class="adult-tier-btn ${t.level === currentTier ? 'active' : ''}" data-tier="${t.level}">${t.pill}</button>`
+      ).join('');
+    }
   }
 
   function renderSetup() {
@@ -306,7 +310,16 @@
     dom.menuCurrentTurn.textContent = current ? `${current.emoji} ${current.name}` : '—';
 
     const activeTier = Game.getAdultTier();
-    const tierSuffix = activeTier > 0 ? ` · ${Data.ADULT_TIERS[activeTier].short}` : '';
+    const tierInfo = Data.ADULT_TIERS[activeTier] || Data.ADULT_TIERS[0];
+    const tierSuffix = activeTier > 0 ? ` · ${tierInfo.short}` : '';
+
+    if (dom.menuAdultHint) dom.menuAdultHint.textContent = tierInfo.hint;
+    if (dom.menuAdultSelector) {
+      dom.menuAdultSelector.innerHTML = Data.ADULT_TIERS.map(
+        (t) =>
+          `<button type="button" class="adult-tier-btn ${t.level === activeTier ? 'active' : ''}" data-tier="${t.level}">${t.pill}</button>`
+      ).join('');
+    }
 
     dom.modesGrid.innerHTML = Data.GAME_MODES.map((mode, idx) => {
       const num = '0' + (idx + 1);
@@ -1407,11 +1420,21 @@
       AudioFX.tap();
     });
 
-    dom.adultTierSelector.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-tier]');
-      if (!btn) return;
-      setAdultTierUI(Number(btn.dataset.tier));
-    });
+    if (dom.adultTierSelector) {
+      dom.adultTierSelector.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tier]');
+        if (!btn) return;
+        setAdultTierUI(Number(btn.dataset.tier));
+      });
+    }
+
+    if (dom.menuAdultSelector) {
+      dom.menuAdultSelector.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tier]');
+        if (!btn) return;
+        setAdultTierUI(Number(btn.dataset.tier));
+      });
+    }
 
     dom.btnGoPlay.addEventListener('click', () => {
       AudioFX.success();
@@ -1574,7 +1597,15 @@
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        global.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+      }).catch(() => {});
     }
   }
 

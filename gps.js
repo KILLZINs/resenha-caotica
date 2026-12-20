@@ -1163,7 +1163,13 @@
   // =========================================================
   const GPS = {
     onEnterView() {
-      // Reconecta sessão anterior se ainda válida
+      // Renderiza imediatamente para nunca ficar tela em branco
+      render();
+      if (state.map) {
+        setTimeout(() => state.map && state.map.invalidateSize(), 150);
+      }
+
+      // Se houver sessão salva e ainda não estamos em sala, tenta reconectar em segundo plano
       if (!state.room && isServerAvailable()) {
         const saved = loadSession();
         if (saved && saved.code && saved.playerId && !state.prefillCode) {
@@ -1177,14 +1183,8 @@
             })
             .catch(() => {
               saveSession();
-              render();
             });
-          return;
         }
-      }
-      render();
-      if (state.map) {
-        setTimeout(() => state.map && state.map.invalidateSize(), 150);
       }
     },
 

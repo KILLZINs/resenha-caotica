@@ -783,6 +783,10 @@ input, textarea, select {
   text-overflow: ellipsis;
 }
 
+.menu-adult-bar {
+  margin-bottom: 16px;
+}
+
 /* Grid Assimétrico de 6 Modos (quebrando simetria!) */
 .modes-editorial-grid {
   display: grid;
