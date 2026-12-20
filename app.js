@@ -43,6 +43,7 @@
     btnInstallModalOk: $('#btn-install-modal-ok'),
     headerSubtitle: $('#header-subtitle'),
     btnIntensityPill: $('#btn-intensity-pill'),
+    btnToggleAdult: $('#btn-toggle-adult'),
     intensityPillEmoji: $('#intensity-pill-emoji'),
     intensityPillText: $('#intensity-pill-text'),
     btnToggleSound: $('#btn-toggle-sound'),
@@ -57,6 +58,7 @@
     setupMinHint: $('#setup-min-hint'),
     intensitySelector: $('#intensity-selector'),
     toggleMixIntensities: $('#toggle-mix-intensities'),
+    toggleAdultMode: $('#toggle-adult-mode'),
     btnGoPlay: $('#btn-go-play'),
     menuPlayersSummary: $('#menu-players-summary'),
     menuCurrentTurn: $('#menu-current-turn'),
@@ -69,6 +71,7 @@
     customText: $('#custom-text'),
     customPrendaGroup: $('#custom-prenda-group'),
     customPrenda: $('#custom-prenda'),
+    customAdult: $('#custom-adult'),
     customCardsCount: $('#custom-cards-count'),
     customCardsList: $('#custom-cards-list'),
     btnResetScores: $('#btn-reset-scores'),
@@ -170,6 +173,11 @@
     dom.intensityPillEmoji.textContent = level.emoji;
     dom.intensityPillText.textContent = level.label;
 
+    const adultOn = Game.isAdultMode();
+    dom.btnToggleAdult.classList.toggle('active', adultOn);
+    dom.btnToggleAdult.setAttribute('aria-pressed', String(adultOn));
+    if (dom.toggleAdultMode) dom.toggleAdultMode.checked = adultOn;
+
     const soundOn = Game.getState().settings.sound;
     dom.btnToggleSound.textContent = soundOn ? '🔊' : '🔇';
     dom.btnToggleSound.classList.toggle('active', soundOn);
@@ -181,6 +189,16 @@
     dom.btnToggleHaptics.classList.toggle('muted', !hapticsOn);
   }
 
+  function toggleAdultMode(explicitValue = null) {
+    const next = explicitValue === null ? !Game.isAdultMode() : Boolean(explicitValue);
+    Game.setAdultMode(next);
+    AudioFX.select();
+    syncTopBar();
+    showToast(next ? 'Modo +18 ativado (+108 cartas picantes).' : 'Modo +18 desativado.');
+    if (ui.currentView === 'menu') renderMenu();
+    if (ui.currentView === 'setup') renderIntensitySelector();
+  }
+
   function cycleIntensity() {
     const order = ['esquenta', 'sem_filtro', 'caos_extremo'];
     const nextIdx = (order.indexOf(Game.getIntensity()) + 1) % order.length;
@@ -190,6 +208,7 @@
     const info = Data.INTENSITIES[order[nextIdx]];
     showToast(`Nível: ${info.label}`);
     if (ui.currentView === 'setup') renderIntensitySelector();
+    if (ui.currentView === 'menu') renderMenu();
   }
 
   // =========================================================
@@ -245,6 +264,7 @@
       .join('');
 
     dom.toggleMixIntensities.checked = Game.getState().includeLowerIntensities;
+    dom.toggleAdultMode.checked = Game.isAdultMode();
   }
 
   function renderSetup() {
@@ -265,11 +285,21 @@
 
     dom.modesGrid.innerHTML = Data.GAME_MODES.map((mode, idx) => {
       const num = '0' + (idx + 1);
+      let tagText = mode.badge;
+      if (mode.id === 'verdade_desafio') {
+        const count = Game.getDeckForCategory('verdade').length + Game.getDeckForCategory('desafio').length;
+        tagText = `${count} cartas${Game.isAdultMode() ? ' · +18' : ''}`;
+      } else if (mode.id !== 'caos_total') {
+        const count = Game.getDeckForCategory(mode.id).length;
+        tagText = `${count} cartas${Game.isAdultMode() ? ' · +18' : ''}`;
+      } else {
+        tagText = Game.isAdultMode() ? '5 modos · +18' : '5 modos em 1';
+      }
       return `
         <button type="button" class="mode-card" data-mode="${mode.id}" data-index="${idx}">
           ${idx === 0 ? `<span class="mode-num-big">${num}</span>` : `<span class="mode-num">${num} · ${mode.icon}</span>`}
           <span class="mode-card-title">${mode.name}</span>
-          <span class="mode-card-tag">${mode.badge}</span>
+          <span class="mode-card-tag">${tagText}</span>
         </button>
       `;
     }).join('');
@@ -315,16 +345,18 @@
     bodyHtml,
     subBoxHtml = '',
     intensityId,
-    isCustom = false
+    isCustom = false,
+    isAdult = false
   }) {
     const intensity = Data.INTENSITIES[intensityId] || Data.INTENSITIES[Game.getIntensity()];
     const numStr = `${String(playedCount).padStart(2, '0')} / ${String(totalCount).padStart(2, '0')}`;
+    const adultBadge = isAdult ? '<span class="card-adult-stamp">+18</span>' : '';
     return `
       <div class="flip-scene">
         <div class="flip-card" id="active-flip-card">
           <div class="card-face card-face-back">
             <div class="card-back-top">
-              <span>${backKicker}</span>
+              <span>${backKicker}${isAdult ? ' · +18' : ''}</span>
               <span>${numStr}</span>
             </div>
             <div class="card-back-title">
@@ -335,7 +367,7 @@
           </div>
           <div class="card-face card-face-front">
             <div class="card-meta-row">
-              <span class="card-category-pill">${categoryLabel}</span>
+              <span class="card-category-pill">${categoryLabel}${adultBadge}</span>
               <span class="card-counter">${numStr}</span>
             </div>
             <div class="card-main-text">${bodyHtml}</div>
@@ -465,7 +497,8 @@
         totalCount: draw.totalCount,
         bodyHtml: formatted.html,
         intensityId: draw.card.intensity,
-        isCustom: draw.card.isCustom
+        isCustom: draw.card.isCustom,
+        isAdult: Boolean(draw.card.adult)
       })}
       <div id="vd-actions" class="action-stack hidden">
         <button type="button" class="btn btn-ink btn-block" id="btn-vd-done">
@@ -597,7 +630,7 @@
           twistFormatted && !isImmunity
             ? `
             <div class="roulette-twist-box">
-              <small>Carta bônus · ${draw.playedCount}/${draw.totalCount}</small>
+              <small>Carta bônus · ${draw.playedCount}/${draw.totalCount}${draw.card.adult ? ' · +18' : ''}</small>
               <p>${twistFormatted.html}</p>
             </div>`
             : ''
@@ -679,7 +712,8 @@
         totalCount: draw.totalCount,
         bodyHtml: formatted.html,
         intensityId: draw.card.intensity,
-        isCustom: draw.card.isCustom
+        isCustom: draw.card.isCustom,
+        isAdult: Boolean(draw.card.adult)
       })}
       <div id="eununca-board" class="hidden">
         <div class="tap-section-title">Quem já fez toca no próprio nome</div>
@@ -777,7 +811,8 @@
           </div>
         `,
         intensityId: draw.card.intensity,
-        isCustom: draw.card.isCustom
+        isCustom: draw.card.isCustom,
+        isAdult: Boolean(draw.card.adult)
       })}
       <div id="mp-controls" class="action-stack hidden">
         <button type="button" class="btn btn-accent btn-block" id="btn-mp-countdown">
@@ -938,7 +973,8 @@
           </div>
         `,
         intensityId: draw.card.intensity,
-        isCustom: draw.card.isCustom
+        isCustom: draw.card.isCustom,
+        isAdult: Boolean(draw.card.adult)
       })}
       <div id="bomb-start-wrap" class="hidden">
         <button type="button" class="btn btn-accent btn-block" id="btn-bomb-ignite" style="min-height:54px;">
@@ -1181,6 +1217,7 @@
               <div class="custom-card-badges">
                 <span class="tiny-badge">${CATEGORY_LABELS[c.category] || c.category}</span>
                 <span class="tiny-badge">${lvl.label}</span>
+                ${c.adult ? '<span class="card-adult-stamp" style="margin:0;">+18</span>' : ''}
               </div>
               <button type="button" class="btn-delete-card" data-delete-card="${c.id}">Excluir</button>
             </div>
@@ -1243,6 +1280,7 @@
     });
 
     dom.btnIntensityPill.addEventListener('click', cycleIntensity);
+    dom.btnToggleAdult.addEventListener('click', () => toggleAdultMode());
 
     dom.btnToggleSound.addEventListener('click', () => {
       const next = !Game.getState().settings.sound;
@@ -1340,6 +1378,10 @@
       AudioFX.tap();
     });
 
+    dom.toggleAdultMode.addEventListener('change', (e) => {
+      toggleAdultMode(e.target.checked);
+    });
+
     dom.btnGoPlay.addEventListener('click', () => {
       AudioFX.success();
       switchView('menu');
@@ -1379,7 +1421,8 @@
         category: dom.customCategory.value,
         intensity: dom.customIntensity.value,
         text: dom.customText.value,
-        prenda: dom.customPrenda.value
+        prenda: dom.customPrenda.value,
+        adult: dom.customAdult.checked
       });
       if (!res.ok) {
         AudioFX.penalty();
@@ -1389,6 +1432,7 @@
       AudioFX.success();
       dom.customText.value = '';
       dom.customPrenda.value = '';
+      dom.customAdult.checked = false;
       renderCustomCards();
       showToast('Carta salva no baralho.');
     });

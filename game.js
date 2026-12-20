@@ -16,7 +16,8 @@
       usedQuickPenalties: [],
       settings: {
         sound: true,
-        haptics: true
+        haptics: true,
+        adultMode: false
       },
       roundCount: 0
     };
@@ -28,7 +29,7 @@
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       return Object.assign(createDefaultState(), parsed, {
-        settings: Object.assign({ sound: true, haptics: true }, parsed.settings || {})
+        settings: Object.assign({ sound: true, haptics: true, adultMode: false }, parsed.settings || {})
       });
     } catch (_) {
       return createDefaultState();
@@ -218,6 +219,15 @@
       saveState();
     },
 
+    setAdultMode(enabled) {
+      state.settings.adultMode = Boolean(enabled);
+      saveState();
+    },
+
+    isAdultMode() {
+      return Boolean(state.settings.adultMode);
+    },
+
     // --- BARALHO & SISTEMA ANTI-REPETIÇÃO ---
     getAllowedIntensities() {
       const order = ['esquenta', 'sem_filtro', 'caos_extremo'];
@@ -231,17 +241,20 @@
     getDeckForCategory(category) {
       const builtin = (global.ResenhaData.BUILTIN_CARDS[category] || []).slice();
       const custom = state.customCards.filter((c) => c.category === category);
-      const allowed = this.getAllowedIntensities();
-      const filtered = builtin.concat(custom).filter((c) => allowed.includes(c.intensity));
-      // Fallback: se o filtro estiver vazio, retorna todas da categoria
-      return filtered.length ? filtered : builtin.concat(custom);
+      const allowAdult = Boolean(state.settings.adultMode);
+      const allowedIntensities = this.getAllowedIntensities();
+
+      const ageFiltered = builtin.concat(custom).filter((c) => allowAdult || !c.adult);
+      const filtered = ageFiltered.filter((c) => allowedIntensities.includes(c.intensity));
+      return filtered.length ? filtered : ageFiltered;
     },
 
     drawCard(category) {
       const deck = this.getDeckForCategory(category);
       if (!deck.length) return null;
 
-      const deckKey = `${category}:${state.intensity}:${state.includeLowerIntensities ? 'mix' : 'exact'}`;
+      const ageKey = state.settings.adultMode ? '18' : 'std';
+      const deckKey = `${category}:${state.intensity}:${state.includeLowerIntensities ? 'mix' : 'exact'}:${ageKey}`;
       const usedIds = state.usedCards[deckKey] || [];
       const validIds = new Set(deck.map((c) => c.id));
       const cleanUsed = usedIds.filter((id) => validIds.has(id));
@@ -272,7 +285,10 @@
     },
 
     drawQuickPenalty() {
-      const list = global.ResenhaData.QUICK_PENALTIES;
+      const allowAdult = Boolean(state.settings.adultMode);
+      const list = global.ResenhaData.QUICK_PENALTIES.filter((item) =>
+        typeof item === 'string' ? true : allowAdult || !item.adult
+      );
       let used = state.usedQuickPenalties || [];
       let availableIndices = [];
       for (let i = 0; i < list.length; i++) {
@@ -286,11 +302,12 @@
       used.push(chosenIdx);
       state.usedQuickPenalties = used;
       saveState();
-      return list[chosenIdx];
+      const picked = list[chosenIdx];
+      return typeof picked === 'string' ? picked : picked.text;
     },
 
     // --- CARTAS PERSONALIZADAS ---
-    addCustomCard({ category, intensity, text, prenda = '' }) {
+    addCustomCard({ category, intensity, text, prenda = '', adult = false }) {
       const trimmed = String(text || '').trim();
       if (!trimmed) return { ok: false, error: 'Escreva o texto da carta!' };
       const card = {
@@ -299,6 +316,7 @@
         intensity,
         text: trimmed,
         prenda: String(prenda || '').trim(),
+        adult: Boolean(adult),
         isCustom: true
       };
       state.customCards.unshift(card);

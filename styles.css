@@ -138,6 +138,34 @@ input, textarea, select {
   transform: translate(1px, 1px);
 }
 
+.adult-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 9px;
+  border: 1.5px dashed var(--ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.adult-pill.active {
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.adult-pill:active {
+  transform: translate(1px, 1px);
+}
+
 .intensity-pill {
   display: inline-flex;
   align-items: center;
@@ -1085,6 +1113,17 @@ input, textarea, select {
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--accent);
+}
+
+.card-adult-stamp {
+  display: inline-block;
+  padding: 2px 6px;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-left: 6px;
 }
 
 .card-counter {
