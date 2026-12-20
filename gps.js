@@ -29,6 +29,7 @@
     },
     tool: 'none', // 'none' | 'draw' | 'zoneCenter' | 'simulate'
     hasCenteredOnce: false,
+    lastFittedKey: '',
     tickerId: null,
     lastAlertState: false,
     lastPhase: 0,
@@ -261,8 +262,9 @@
           : [-23.5505, -46.6333];
 
     const map = global.L.map(mapEl, {
-      zoomControl: true,
-      attributionControl: false
+      zoomControl: false,
+      attributionControl: false,
+      maxBoundsViscosity: 1.0
     }).setView(defaultCenter, 16);
 
     global.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -275,8 +277,15 @@
 
     state.map = map;
     state.hasCenteredOnce = state.myLat !== null;
+    state.lastFittedKey = '';
     syncMapLayers();
-    setTimeout(() => map.invalidateSize(), 180);
+    setTimeout(() => {
+      if (state.map) {
+        state.map.invalidateSize();
+        state.lastFittedKey = '';
+        syncMapLayers();
+      }
+    }, 180);
   }
 
   function destroyMap() {
@@ -412,7 +421,7 @@
       state.mapLayers.zoneCenter = L.marker(room.zone.center, { icon: centerIcon }).addTo(map);
     }
 
-    // 3. Marcadores dos jogadores
+    // 3. Marcadores dos jogadores (pontos limpos em vez de barra com nome)
     const activeIds = new Set();
     for (const p of room.players) {
       if (p.lat === null || p.lng === null) continue;
@@ -420,29 +429,29 @@
       const isSelf = p.id === state.playerId;
       const roleClass =
         p.role === 'hunter'
-          ? 'marker-hunter'
+          ? 'dot-hunter'
           : p.role === 'eliminated'
-            ? 'marker-out'
-            : 'marker-runner';
-      const html = `
-        <div class="gps-pin ${roleClass} ${isSelf ? 'marker-self' : ''} ${p.isDelayedPing ? 'marker-ping' : ''}">
-          <span class="pin-emoji">${escapeHtml(p.emoji)}</span>
-          <span class="pin-name">${escapeHtml(p.name)}</span>
-        </div>
-      `;
+            ? 'dot-out'
+            : 'dot-runner';
+      const dotSize = isSelf ? 20 : 14;
+      const html = `<span class="gps-dot-marker ${roleClass} ${isSelf ? 'dot-self' : ''} ${p.isDelayedPing ? 'dot-ping' : ''}"></span>`;
       const icon = L.divIcon({
         className: 'gps-pin-wrap',
         html,
-        iconSize: [96, 30],
-        iconAnchor: [48, 15]
+        iconSize: [dotSize, dotSize],
+        iconAnchor: [dotSize / 2, dotSize / 2]
       });
 
+      const tooltipText = `${p.emoji} ${p.name}${isSelf ? ' (Você)' : ''}`;
       const existing = state.mapLayers.playerMarkers.get(p.id);
       if (existing) {
         existing.setLatLng([p.lat, p.lng]);
         existing.setIcon(icon);
+        existing.setTooltipContent(tooltipText);
       } else {
-        const marker = L.marker([p.lat, p.lng], { icon }).addTo(map);
+        const marker = L.marker([p.lat, p.lng], { icon })
+          .bindTooltip(tooltipText, { direction: 'top', offset: [0, -8] })
+          .addTo(map);
         state.mapLayers.playerMarkers.set(p.id, marker);
       }
     }
@@ -454,9 +463,60 @@
       }
     }
 
-    if (!state.hasCenteredOnce && room.polygon && room.polygon.length >= 3) {
-      state.hasCenteredOnce = true;
-      map.fitBounds(room.polygon, { padding: [26, 26] });
+    // 4. Trava e auto-ajuste do mapa com base na zona segura (safe)
+    const isPlayingLock = room.status === 'headstart' || room.status === 'playing';
+    const canFreeExplore =
+      room.status === 'lobby' &&
+      (state.tool === 'draw' || state.tool === 'zoneCenter' || state.tool === 'simulate' || !room.zone.center);
+
+    let safeBounds = null;
+    if (state.mapLayers.zoneCircle) {
+      safeBounds = state.mapLayers.zoneCircle.getBounds();
+    } else if (state.mapLayers.polygon && room.polygon && room.polygon.length >= 3) {
+      safeBounds = state.mapLayers.polygon.getBounds();
+    }
+
+    if (safeBounds && safeBounds.isValid()) {
+      const fitKey = [
+        room.status,
+        room.zone.enabled ? room.zone.currentRadius : 'off',
+        room.zone.center ? room.zone.center.join(',') : 'nc',
+        room.polygon ? room.polygon.length : 0
+      ].join('|');
+
+      if (isPlayingLock || !canFreeExplore) {
+        // Trava foco na safe: sem arrastar para fora nem perder o enquadramento
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.doubleClickZoom.disable();
+        map.scrollWheelZoom.disable();
+        map.boxZoom.disable();
+        map.keyboard.disable();
+        map.setMaxBounds(safeBounds.pad(0.08));
+
+        if (state.lastFittedKey !== fitKey) {
+          state.lastFittedKey = fitKey;
+          state.hasCenteredOnce = true;
+          map.fitBounds(safeBounds, { padding: [16, 16], animate: true });
+        }
+      } else {
+        // No lobby desenhando área, permite navegar para marcar os pontos
+        map.dragging.enable();
+        map.touchZoom.enable();
+        map.doubleClickZoom.enable();
+        map.scrollWheelZoom.enable();
+        map.setMaxBounds(null);
+        if (!state.hasCenteredOnce) {
+          state.hasCenteredOnce = true;
+          map.fitBounds(safeBounds, { padding: [22, 22] });
+        }
+      }
+    } else {
+      map.dragging.enable();
+      map.touchZoom.enable();
+      map.doubleClickZoom.enable();
+      map.scrollWheelZoom.enable();
+      map.setMaxBounds(null);
     }
   }
 
@@ -648,6 +708,12 @@
 
       <div class="gps-map-frame">
         <div id="gps-map" class="gps-map"></div>
+        <div class="gps-map-legend">
+          <span><i class="legend-dot dot-self dot-runner"></i> Você</span>
+          <span><i class="legend-dot dot-hunter"></i> Caçador</span>
+          <span><i class="legend-dot dot-runner"></i> Fugitivo</span>
+          <span><i class="legend-ring"></i> Safe</span>
+        </div>
         <div id="gps-map-toolbar" class="gps-map-toolbar"></div>
       </div>
 
@@ -712,12 +778,13 @@
 
     document.getElementById('btn-tool-center').addEventListener('click', () => {
       AudioFX.tap();
-      if (state.map && state.myLat !== null && state.myLng !== null) {
+      state.lastFittedKey = '';
+      if (state.map && state.mapLayers.zoneCircle) {
+        state.map.fitBounds(state.mapLayers.zoneCircle.getBounds(), { padding: [16, 16], animate: true });
+      } else if (state.map && state.myLat !== null && state.myLng !== null) {
         state.map.setView([state.myLat, state.myLng], 17);
-      } else if (state.map && state.room.zone && state.room.zone.center) {
-        state.map.setView(state.room.zone.center, 16);
       } else {
-        toast('Aguardando sinal de GPS (ou ative Simular).');
+        toast('Aguardando GPS ou área desenhada.');
       }
     });
 
@@ -725,6 +792,7 @@
       AudioFX.tap();
       state.tool = state.tool === 'simulate' ? 'none' : 'simulate';
       updateMapToolbarUI();
+      syncMapLayers();
       if (state.tool === 'simulate') {
         toast('Toque em qualquer ponto do mapa para mover sua posição.');
       }
@@ -735,6 +803,7 @@
         AudioFX.tap();
         state.tool = state.tool === 'draw' ? 'none' : 'draw';
         updateMapToolbarUI();
+        syncMapLayers();
         if (state.tool === 'draw') toast('Toque no mapa para marcar os cantos da área.');
       });
 
@@ -758,6 +827,7 @@
         AudioFX.tap();
         state.tool = state.tool === 'zoneCenter' ? 'none' : 'zoneCenter';
         updateMapToolbarUI();
+        syncMapLayers();
         if (state.tool === 'zoneCenter') toast('Toque no mapa onde a zona segura deve fechar.');
       });
 

@@ -2251,46 +2251,97 @@ input, textarea, select {
   color: var(--paper);
 }
 
-/* Marcadores Customizados Leaflet */
+/* Marcadores em Ponto (sem barra de nome) */
 .gps-pin-wrap {
   background: transparent;
   border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.gps-pin {
+.gps-dot-marker {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--paper-card);
+}
+
+.dot-hunter {
+  background: var(--accent);
+  border-color: var(--ink);
+}
+
+.dot-runner {
+  background: var(--ink);
+  border-color: var(--paper-card);
+}
+
+.dot-out {
+  background: var(--ink-soft);
+  opacity: 0.45;
+}
+
+.dot-self {
+  width: 18px;
+  height: 18px;
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dot-hunter.dot-self {
+  outline-color: var(--ink);
+}
+
+.dot-ping {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.gps-map-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--paper-card);
+  border-top: 1px solid var(--rule);
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.gps-map-legend span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
+  gap: 5px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   border: 1.5px solid var(--ink);
-  font-family: var(--font-sans);
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
-.marker-hunter {
-  background: var(--accent);
-  color: var(--paper);
+.legend-dot.dot-self {
+  width: 10px;
+  height: 10px;
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
 }
 
-.marker-runner {
-  background: var(--paper-card);
-  color: var(--ink);
-}
-
-.marker-out {
-  background: var(--paper-muted);
-  color: var(--ink-soft);
-  opacity: 0.65;
-}
-
-.marker-self {
-  border-width: 2.5px;
-}
-
-.marker-ping {
-  border-style: dashed;
+.legend-ring {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: transparent;
 }
 
 .gps-vertex-icon span {
