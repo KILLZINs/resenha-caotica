@@ -148,7 +148,9 @@ function createRoom(hostName, hostEmoji) {
     settings: {
       headstartSec: 45,
       pingIntervalSec: 20, // 0 = tempo real
-      captureRadiusM: 18
+      captureRadiusM: 15,
+      captureMode: 'gps_auto', // 'gps_auto' (5s dentro do raio GPS) | 'gps_code' (GPS <= raio + código 4 dígitos)
+      captureHoldSec: 5
     },
     players: {
       [hostId]: {
@@ -156,6 +158,7 @@ function createRoom(hostName, hostEmoji) {
         name: String(hostName || 'Host').trim().slice(0, 20) || 'Host',
         emoji: String(hostEmoji || '🔥').slice(0, 4),
         role: 'hunter', // 'hunter' | 'runner' | 'eliminated'
+        captureCode: String(1000 + Math.floor(Math.random() * 9000)),
         lat: null,
         lng: null,
         accuracy: null,
@@ -165,7 +168,9 @@ function createRoom(hostName, hostEmoji) {
         lastPublicPingAt: null,
         outsideZone: false,
         outsideBoundary: false,
-        captures: 0
+        captures: 0,
+        lockStartedAt: null,
+        lockHunterId: null
       }
     },
     events: [],
@@ -258,6 +263,17 @@ function serializeRoomForPlayer(room, viewerId) {
       outsideBoundary: p.outsideBoundary,
       captures: p.captures,
       distanceM: !isRadar || isSelf ? distanceToViewer : null,
+      inCaptureRange:
+        distanceToViewer !== null &&
+        distanceToViewer <= room.settings.captureRadiusM &&
+        p.lastLocationAt !== null &&
+        Date.now() - p.lastLocationAt <= 90000,
+      captureCode: isSelf && p.role === 'runner' ? p.captureCode : null,
+      lockProgressPct:
+        p.lockStartedAt && room.settings.captureHoldSec > 0
+          ? Math.min(100, Math.round(((Date.now() - p.lockStartedAt) / (room.settings.captureHoldSec * 1000)) * 100))
+          : 0,
+      lockHunterId: p.lockHunterId || null,
       online: room.clients.has(p.id) && room.clients.get(p.id).size > 0
     };
   });
@@ -341,13 +357,109 @@ function shrinkZoneNow(room) {
   broadcastRoom(room);
 }
 
+function executeVerifiedCapture(room, hunter, target, viaLabel) {
+  if (target.role !== 'runner' || room.status !== 'playing') return false;
+
+  target.lockStartedAt = null;
+  target.lockHunterId = null;
+
+  if (hunter && hunter.id !== target.id && hunter.role === 'hunter') {
+    hunter.captures += 1;
+  }
+
+  if (room.gameType === 'infeccao') {
+    target.role = 'hunter';
+    addRoomEvent(
+      room,
+      `☣️ ${target.emoji} ${target.name} foi pego (${viaLabel}) e agora é CAÇADOR!`
+    );
+  } else {
+    target.role = 'eliminated';
+    addRoomEvent(
+      room,
+      hunter && hunter.id !== target.id
+        ? `🎯 ${hunter.emoji} ${hunter.name} capturou ${target.emoji} ${target.name} (${viaLabel})!`
+        : `🎯 ${target.emoji} ${target.name} foi capturado (${viaLabel})!`
+    );
+  }
+
+  const remainingRunners = Object.values(room.players).filter((p) => p.role === 'runner');
+  if (remainingRunners.length === 0) {
+    clearRoomTimers(room);
+    room.status = 'finished';
+    room.winner =
+      room.gameType === 'infeccao'
+        ? `Infecção completa! Último sobrevivente: ${target.emoji} ${target.name}`
+        : 'Vitória dos Caçadores! Todos os fugitivos foram capturados.';
+    addRoomEvent(room, `🏁 ${room.winner}`);
+  }
+  return true;
+}
+
+function evaluateGpsProximityLocks(room) {
+  if (room.status !== 'playing') return;
+  const now = Date.now();
+  const maxAgeMs = 90000;
+  const radius = room.settings.captureRadiusM;
+  const holdMs = room.settings.captureHoldSec * 1000;
+  const hunters = Object.values(room.players).filter(
+    (p) => p.role === 'hunter' && p.lat !== null && p.lng !== null && p.lastLocationAt && now - p.lastLocationAt <= maxAgeMs
+  );
+  const runners = Object.values(room.players).filter((p) => p.role === 'runner');
+
+  let changed = false;
+
+  for (const runner of runners) {
+    if (runner.lat === null || runner.lng === null || !runner.lastLocationAt || now - runner.lastLocationAt > maxAgeMs) {
+      if (runner.lockStartedAt) {
+        runner.lockStartedAt = null;
+        runner.lockHunterId = null;
+        changed = true;
+      }
+      continue;
+    }
+
+    let closestHunter = null;
+    let closestDist = Infinity;
+    for (const h of hunters) {
+      const d = haversineMeters(h.lat, h.lng, runner.lat, runner.lng);
+      if (d <= radius && d < closestDist) {
+        closestDist = d;
+        closestHunter = h;
+      }
+    }
+
+    if (closestHunter) {
+      if (!runner.lockStartedAt) {
+        runner.lockStartedAt = now;
+        runner.lockHunterId = closestHunter.id;
+        changed = true;
+      } else if (room.settings.captureMode === 'gps_auto' && now - runner.lockStartedAt >= holdMs) {
+        executeVerifiedCapture(room, closestHunter, runner, `GPS ${Math.round(closestDist)}m`);
+        changed = true;
+      }
+    } else if (runner.lockStartedAt) {
+      runner.lockStartedAt = null;
+      runner.lockHunterId = null;
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    broadcastRoom(room);
+  }
+}
+
 function startActiveHuntingPhase(room) {
   room.status = 'playing';
   room.headstartEndsAt = null;
   const now = Date.now();
 
-  // Atualiza pings públicos iniciais dos fugitivos
+  // Atualiza pings públicos iniciais e gera código de captura novo para cada fugitivo
   for (const p of Object.values(room.players)) {
+    p.captureCode = String(1000 + Math.floor(Math.random() * 9000));
+    p.lockStartedAt = null;
+    p.lockHunterId = null;
     if (p.lat !== null && p.lng !== null) {
       p.publicLat = p.lat;
       p.publicLng = p.lng;
@@ -357,18 +469,21 @@ function startActiveHuntingPhase(room) {
 
   if (room.zone.enabled && room.zone.center) {
     room.zone.nextShrinkAt = now + room.zone.shrinkIntervalSec * 1000;
-    room._zoneInterval = setInterval(() => {
-      if (room.status !== 'playing') {
-        clearRoomTimers(room);
-        return;
-      }
-      if (room.zone.nextShrinkAt && Date.now() >= room.zone.nextShrinkAt) {
-        shrinkZoneNow(room);
-      }
-    }, 1000);
   }
 
-  addRoomEvent(room, 'Caçada liberada! Caçadores em movimento.');
+  // Loop de 1s: fecha zona segura E verifica trava de captura automática por GPS
+  room._zoneInterval = setInterval(() => {
+    if (room.status !== 'playing') {
+      clearRoomTimers(room);
+      return;
+    }
+    if (room.zone.enabled && room.zone.nextShrinkAt && Date.now() >= room.zone.nextShrinkAt) {
+      shrinkZoneNow(room);
+    }
+    evaluateGpsProximityLocks(room);
+  }, 1000);
+
+  addRoomEvent(room, 'Caçada liberada! Capturas verificadas por GPS.');
   broadcastRoom(room);
 }
 
@@ -498,6 +613,7 @@ async function handleApiRequest(req, res, pathname, searchParams) {
       name: name || `Jogador ${existingCount + 1}`,
       emoji,
       role: 'runner',
+      captureCode: String(1000 + Math.floor(Math.random() * 9000)),
       lat: null,
       lng: null,
       accuracy: null,
@@ -507,7 +623,9 @@ async function handleApiRequest(req, res, pathname, searchParams) {
       lastPublicPingAt: null,
       outsideZone: false,
       outsideBoundary: false,
-      captures: 0
+      captures: 0,
+      lockStartedAt: null,
+      lockHunterId: null
     };
 
     addRoomEvent(room, `${emoji} ${name} entrou na sala.`);
@@ -573,6 +691,12 @@ async function handleApiRequest(req, res, pathname, searchParams) {
       }
       if (Number.isFinite(body.settings.pingIntervalSec)) {
         room.settings.pingIntervalSec = Math.max(0, Math.min(180, Math.round(body.settings.pingIntervalSec)));
+      }
+      if (Number.isFinite(body.settings.captureRadiusM)) {
+        room.settings.captureRadiusM = Math.max(8, Math.min(50, Math.round(body.settings.captureRadiusM)));
+      }
+      if (['gps_auto', 'gps_code'].includes(body.settings.captureMode)) {
+        room.settings.captureMode = body.settings.captureMode;
       }
     }
 
@@ -731,11 +855,12 @@ async function handleApiRequest(req, res, pathname, searchParams) {
       player.outsideZone = false;
     }
 
+    evaluateGpsProximityLocks(room);
     broadcastRoom(room);
     return sendJson(res, 200, { ok: true });
   }
 
-  // POST /api/rooms/:code/capture
+  // POST /api/rooms/:code/capture — Captura ESTRITAMENTE VERIFICADA POR GPS (+ código no modo gps_code)
   if (req.method === 'POST' && action === 'capture') {
     const body = await readJsonBody(req);
     const actor = room.players[body.playerId];
@@ -749,42 +874,44 @@ async function handleApiRequest(req, res, pathname, searchParams) {
     if (target.role !== 'runner') {
       return sendJson(res, 400, { error: 'Este jogador não é um fugitivo ativo.' });
     }
-
-    const isSelfSurrender = actor.id === target.id;
-    if (!isSelfSurrender && actor.role !== 'hunter' && actor.id !== room.hostId) {
-      return sendJson(res, 403, { error: 'Apenas caçadores podem marcar captura.' });
+    if (actor.id === target.id) {
+      return sendJson(res, 400, { error: 'A captura precisa ser verificada por GPS de um Caçador próximo.' });
+    }
+    if (actor.role !== 'hunter') {
+      return sendJson(res, 403, { error: 'Apenas caçadores podem capturar.' });
     }
 
-    if (!isSelfSurrender && actor.role === 'hunter') {
-      actor.captures += 1;
+    // Verificação obrigatória de GPS dos dois dispositivos
+    if (actor.lat === null || actor.lng === null || target.lat === null || target.lng === null) {
+      return sendJson(res, 400, { error: 'GPS ativo nos dois aparelhos é obrigatório para verificar a captura.' });
     }
 
-    if (room.gameType === 'infeccao') {
-      target.role = 'hunter';
-      addRoomEvent(room, `☣️ ${target.emoji} ${target.name} foi infectado e agora é CAÇADOR!`);
-    } else {
-      target.role = 'eliminated';
-      addRoomEvent(
-        room,
-        isSelfSurrender
-          ? `🏳️ ${target.emoji} ${target.name} foi pego e saiu da caçada.`
-          : `🎯 ${actor.emoji} ${actor.name} pegou ${target.emoji} ${target.name}!`
-      );
+    const nowMs = Date.now();
+    if (!actor.lastLocationAt || nowMs - actor.lastLocationAt > 90000 || !target.lastLocationAt || nowMs - target.lastLocationAt > 90000) {
+      return sendJson(res, 400, { error: 'Sinal de GPS desatualizado. Aguarde nova leitura.' });
     }
 
-    const remainingRunners = Object.values(room.players).filter((p) => p.role === 'runner');
-    if (remainingRunners.length === 0) {
-      clearRoomTimers(room);
-      room.status = 'finished';
-      room.winner =
-        room.gameType === 'infeccao'
-          ? `Infecção completa! Último sobrevivente: ${target.emoji} ${target.name}`
-          : 'Vitória dos Caçadores! Todos os fugitivos foram pegos.';
-      addRoomEvent(room, `🏁 ${room.winner}`);
+    const distM = Math.round(haversineMeters(actor.lat, actor.lng, target.lat, target.lng));
+    if (distM > room.settings.captureRadiusM) {
+      return sendJson(res, 400, {
+        error: `GPS bloqueou: vocês estão a ${distM}m (precisa estar a até ${room.settings.captureRadiusM}m).`
+      });
     }
 
+    if (room.settings.captureMode === 'gps_code') {
+      const submitted = String(body.code || '').trim();
+      if (submitted !== target.captureCode) {
+        return sendJson(res, 400, { error: 'Código presencial incorreto! Peça o código de 4 dígitos na tela do fugitivo.' });
+      }
+      executeVerifiedCapture(room, actor, target, `GPS ${distM}m + Código`);
+      broadcastRoom(room);
+      return sendJson(res, 200, { ok: true, distanceM: distM });
+    }
+
+    // No modo gps_auto, exige também proximidade verificada
+    executeVerifiedCapture(room, actor, target, `GPS ${distM}m`);
     broadcastRoom(room);
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, distanceM: distM });
   }
 
   return sendJson(res, 404, { error: 'Ação desconhecida.' });

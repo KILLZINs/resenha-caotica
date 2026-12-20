@@ -975,6 +975,24 @@
               </label>
             </div>
 
+            <div class="form-row-2" style="margin-bottom:10px;">
+              <label class="field-group">
+                <span>Captura por GPS</span>
+                <select id="cfg-capture-mode" class="ink-select">
+                  <option value="gps_auto" ${room.settings.captureMode === 'gps_auto' ? 'selected' : ''}>Auto GPS (5s perto)</option>
+                  <option value="gps_code" ${room.settings.captureMode === 'gps_code' ? 'selected' : ''}>GPS + Código 4 dígitos</option>
+                </select>
+              </label>
+              <label class="field-group">
+                <span>Raio de captura</span>
+                <select id="cfg-capture-radius" class="ink-select">
+                  ${[10, 15, 25]
+                    .map((m) => `<option value="${m}" ${room.settings.captureRadiusM === m ? 'selected' : ''}>${m} metros</option>`)
+                    .join('')}
+                </select>
+              </label>
+            </div>
+
             <button type="button" id="btn-gps-start" class="btn btn-accent btn-block" ${room.players.length < 2 ? 'disabled' : ''}>
               ${room.players.length < 2 ? 'Aguardando +1 dispositivo...' : 'Iniciar caçada →'}
             </button>
@@ -1025,7 +1043,9 @@
         playerId: state.playerId,
         settings: {
           headstartSec: Number(document.getElementById('cfg-headstart').value),
-          pingIntervalSec: Number(document.getElementById('cfg-ping').value)
+          pingIntervalSec: Number(document.getElementById('cfg-ping').value),
+          captureMode: document.getElementById('cfg-capture-mode').value,
+          captureRadiusM: Number(document.getElementById('cfg-capture-radius').value)
         },
         zone: {
           shrinkIntervalSec: Number(document.getElementById('cfg-shrink').value),
@@ -1034,7 +1054,7 @@
       }).catch(() => {});
     };
 
-    ['cfg-headstart', 'cfg-ping', 'cfg-shrink', 'cfg-radius'].forEach((id) => {
+    ['cfg-headstart', 'cfg-ping', 'cfg-shrink', 'cfg-radius', 'cfg-capture-mode', 'cfg-capture-radius'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', pushConfig);
     });
@@ -1056,42 +1076,80 @@
 
   function renderActiveMatchControls(room, me, host) {
     const runners = room.players.filter((p) => p.role === 'runner');
-    const canCapture = me && (me.role === 'hunter' || host) && room.status === 'playing';
+    const isHunter = me && me.role === 'hunter' && room.status === 'playing';
+    const isRunner = me && me.role === 'runner' && room.status === 'playing';
+    const radius = room.settings.captureRadiusM || 15;
+    const isCodeMode = room.settings.captureMode === 'gps_code';
 
     return `
       <div class="sheet">
         <div class="sheet-head">
-          <h3>${room.status === 'headstart' ? 'Fugitivos correndo...' : 'Alvos ativos'}</h3>
-          <span class="idx-num">${room.gameType.toUpperCase()}</span>
+          <h3>${room.status === 'headstart' ? 'Fugitivos correndo...' : isHunter ? 'Verificação GPS de Captura' : 'Status da Fuga'}</h3>
+          <span class="idx-num">≤ ${radius}m</span>
         </div>
 
         ${
-          canCapture && runners.length
-            ? `<div class="gps-players-list">
-                ${runners
-                  .map(
-                    (r) => `
-                    <div class="gps-player-row">
-                      <div class="gps-player-left">
-                        <span>${escapeHtml(r.emoji)}</span>
-                        <strong>${escapeHtml(r.name)}</strong>
-                        ${r.distanceM !== null ? `<span class="tiny-badge">${r.distanceM}m</span>` : ''}
-                      </div>
-                      <button type="button" class="btn btn-accent gps-mini-btn" data-capture="${r.id}">
-                        Peguei!
-                      </button>
-                    </div>`
-                  )
-                  .join('')}
+          isRunner && me.lockProgressPct > 0
+            ? `<div class="gps-lock-alert">
+                <strong>⚠️ CAÇADOR NO RAIO GPS (${radius}m)! CORRA!</strong>
+                <div class="gps-lock-bar"><div class="gps-lock-fill" style="width:${me.lockProgressPct}%"></div></div>
               </div>`
             : ''
         }
 
         ${
-          me && me.role === 'runner' && room.status === 'playing'
-            ? `<button type="button" class="btn btn-outline-accent btn-block" id="btn-gps-surrender">
-                Fui pego!
-              </button>`
+          isRunner && isCodeMode && me.captureCode
+            ? `<div class="gps-pin-code-box">
+                <span class="turn-label">SEU CÓDIGO PRESENCIAL (SÓ MOSTRE SE FOR PEGO)</span>
+                <strong>${escapeHtml(me.captureCode)}</strong>
+              </div>`
+            : ''
+        }
+
+        ${
+          isRunner && !isCodeMode
+            ? `<p class="micro-note" style="margin-top:0;">Captura automática se um Caçador ficar a até <strong>${radius}m</strong> do seu GPS por <strong>${room.settings.captureHoldSec || 5}s</strong>.</p>`
+            : ''
+        }
+
+        ${
+          isHunter && runners.length
+            ? `<div class="gps-players-list">
+                ${runners
+                  .map((r) => {
+                    const distLabel = r.distanceM !== null ? `${r.distanceM}m` : 'Sem GPS';
+                    const inRange = Boolean(r.inCaptureRange);
+                    return `
+                      <div class="gps-capture-item">
+                        <div class="gps-player-row" style="border-bottom:none;padding:6px 0;">
+                          <div class="gps-player-left">
+                            <span>${escapeHtml(r.emoji)}</span>
+                            <strong>${escapeHtml(r.name)}</strong>
+                          </div>
+                          <span class="tiny-badge ${inRange ? 'badge-in-range' : ''}">
+                            ${inRange ? `NO RAIO · ${distLabel}` : distLabel}
+                          </span>
+                        </div>
+                        ${
+                          !isCodeMode
+                            ? r.lockProgressPct > 0
+                              ? `<div class="gps-lock-wrap">
+                                  <small>Verificando proximidade GPS... ${r.lockProgressPct}%</small>
+                                  <div class="gps-lock-bar"><div class="gps-lock-fill" style="width:${r.lockProgressPct}%"></div></div>
+                                </div>`
+                              : `<p class="micro-note" style="margin:0 0 6px;">Chegue a até ${radius}m pelo GPS e mantenha ${room.settings.captureHoldSec || 5}s para capturar.</p>`
+                            : inRange
+                              ? `<form class="gps-code-form" data-code-capture="${r.id}">
+                                  <input type="text" inputmode="numeric" maxlength="4" class="ink-input gps-code-input" placeholder="Código 4 dígitos" />
+                                  <button type="submit" class="btn btn-accent gps-mini-btn">Validar GPS</button>
+                                </form>`
+                              : `<p class="micro-note" style="margin:0 0 6px;">Bloqueado pelo GPS — aproxime-se a até ${radius}m para liberar a captura.</p>`
+                        }
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>`
             : ''
         }
 
@@ -1112,34 +1170,30 @@
   }
 
   function bindActiveMatchEvents(room, me, host) {
-    document.querySelectorAll('[data-capture]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+    document.querySelectorAll('[data-code-capture]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const targetId = form.dataset.codeCapture;
+        const input = form.querySelector('input');
+        const code = input ? input.value.trim() : '';
+        if (code.length !== 4) {
+          AudioFX.penalty();
+          toast('Digite o código de 4 dígitos do fugitivo.', true);
+          return;
+        }
         try {
           AudioFX.success();
           await apiPost(`./api/rooms/${state.code}/capture`, {
             playerId: state.playerId,
-            targetId: btn.dataset.capture
+            targetId,
+            code
           });
         } catch (err) {
+          AudioFX.penalty();
           toast(err.message, true);
         }
       });
     });
-
-    const surrBtn = document.getElementById('btn-gps-surrender');
-    if (surrBtn && me) {
-      surrBtn.addEventListener('click', async () => {
-        try {
-          AudioFX.penalty();
-          await apiPost(`./api/rooms/${state.code}/capture`, {
-            playerId: state.playerId,
-            targetId: me.id
-          });
-        } catch (err) {
-          toast(err.message, true);
-        }
-      });
-    }
 
     const shrinkBtn = document.getElementById('btn-gps-shrink-now');
     if (shrinkBtn && host) {
