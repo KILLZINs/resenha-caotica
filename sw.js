@@ -1,4 +1,4 @@
-const CACHE_NAME = 'resenha-caotica-v2';
+const CACHE_NAME = 'resenha-caotica-v3';
 const ASSETS = [
   './',
   './index.html',

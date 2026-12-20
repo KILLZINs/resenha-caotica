@@ -27,6 +27,22 @@
     <div id="countdown-label" class="countdown-label">APONTEM</div>
   </div>
 
+  <!-- Modal de instalação iOS / Manual -->
+  <div id="install-modal" class="install-modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="install-modal-card">
+      <div class="install-modal-head">
+        <span class="kicker">INSTALAR NO CELULAR</span>
+        <button type="button" id="btn-close-install-modal" class="icon-btn" aria-label="Fechar">×</button>
+      </div>
+      <h3 id="install-modal-title" class="install-modal-title">Leve a <em>Resenha</em><br/>pra tela inicial.</h3>
+      <ol class="install-steps">
+        <li><span class="idx-num">01</span><span>Toque em <strong>Compartilhar</strong> (ícone de quadrado com seta ↑) na barra do Safari.</span></li>
+        <li><span class="idx-num">02</span><span>Selecione <strong>Adicionar à Tela de Início</strong> e confirme em <strong>Adicionar</strong>.</span></li>
+      </ol>
+      <button type="button" id="btn-install-modal-ok" class="btn btn-ink btn-block">Entendi</button>
+    </div>
+  </div>
+
   <!-- Notificações -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -46,6 +62,9 @@
       </div>
 
       <div class="top-bar-actions">
+        <button id="btn-install-app" class="install-pill hidden" title="Instalar app no celular">
+          ↓ App
+        </button>
         <button id="btn-intensity-pill" class="intensity-pill" title="Alternar intensidade">
           <span id="intensity-pill-emoji">🌶️</span>
           <span id="intensity-pill-text">Sem Filtro</span>

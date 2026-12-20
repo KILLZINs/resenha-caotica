@@ -20,7 +20,9 @@
     bombTickTimeoutId: null,
     bombRunning: false,
     bombPasses: 0,
-    countdownActive: false
+    countdownActive: false,
+    deferredInstallPrompt: null,
+    isIosInstallable: false
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -35,6 +37,10 @@
       scoreboard: $('#view-scoreboard')
     },
     btnBackMenu: $('#btn-back-menu'),
+    btnInstallApp: $('#btn-install-app'),
+    installModal: $('#install-modal'),
+    btnCloseInstallModal: $('#btn-close-install-modal'),
+    btnInstallModalOk: $('#btn-install-modal-ok'),
     headerSubtitle: $('#header-subtitle'),
     btnIntensityPill: $('#btn-intensity-pill'),
     intensityPillEmoji: $('#intensity-pill-emoji'),
@@ -1429,6 +1435,68 @@
     });
   }
 
+  function setupInstallPrompt() {
+    const isStandalone =
+      (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches) ||
+      global.navigator.standalone === true;
+
+    if (isStandalone) {
+      dom.btnInstallApp.classList.add('hidden');
+      return;
+    }
+
+    const ua = global.navigator.userAgent || '';
+    const isIos = /iPhone|iPad|iPod/i.test(ua);
+    const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+
+    if (isIos && isSafari) {
+      ui.isIosInstallable = true;
+      dom.btnInstallApp.classList.remove('hidden');
+    }
+
+    global.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      ui.deferredInstallPrompt = e;
+      dom.btnInstallApp.classList.remove('hidden');
+    });
+
+    global.addEventListener('appinstalled', () => {
+      ui.deferredInstallPrompt = null;
+      ui.isIosInstallable = false;
+      dom.btnInstallApp.classList.add('hidden');
+      showToast('App instalado na tela inicial.');
+    });
+
+    const closeModal = () => dom.installModal.classList.add('hidden');
+    dom.btnCloseInstallModal.addEventListener('click', () => {
+      AudioFX.tap();
+      closeModal();
+    });
+    dom.btnInstallModalOk.addEventListener('click', () => {
+      AudioFX.tap();
+      closeModal();
+    });
+    dom.installModal.addEventListener('click', (e) => {
+      if (e.target === dom.installModal) closeModal();
+    });
+
+    dom.btnInstallApp.addEventListener('click', async () => {
+      AudioFX.select();
+      if (ui.deferredInstallPrompt) {
+        ui.deferredInstallPrompt.prompt();
+        try {
+          const choice = await ui.deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            dom.btnInstallApp.classList.add('hidden');
+          }
+        } catch (_) {}
+        ui.deferredInstallPrompt = null;
+      } else if (ui.isIosInstallable) {
+        dom.installModal.classList.remove('hidden');
+      }
+    });
+  }
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -1439,6 +1507,7 @@
     AudioFX.init();
     syncTopBar();
     bindEvents();
+    setupInstallPrompt();
     registerServiceWorker();
 
     if (Game.canStartGame()) {
